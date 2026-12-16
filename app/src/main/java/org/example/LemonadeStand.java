@@ -3,6 +3,11 @@ package org.example;
 public class LemonadeStand {
     public static final int CUPS_PER_PITCHER = 8;
     public static final long DAILY_RENT_CENTS = 500;
+    public static final long UPGRADE_COST_CENTS = 7_500;
+    public static final long SHOP_RENT_CENTS = 1_000;
+    public static final int SHOP_DISCOUNT_PERCENT = 20;
+    public static final int SHOP_CUSTOMER_MULTIPLIER = 2;
+    private boolean upgraded;
     public static final long MAX_PRICE_CENTS = Long.MAX_VALUE / 750;
     public static final long DEMAND_CUTOFF_CENTS = 1000;
     private final CashAccount account;
@@ -44,8 +49,30 @@ public class LemonadeStand {
     public IngredientMarket lemonMarket() { return lemonMarket; }
     public IngredientMarket sugarMarket() { return sugarMarket; }
 
+    public boolean isUpgraded() { return upgraded; }
+
+    public void upgradeShop() {
+        if (upgraded) {
+            throw new IllegalArgumentException("Your shop is already upgraded.");
+        }
+        account.pay(UPGRADE_COST_CENTS);
+        upgraded = true;
+    }
+
+    public long dailyRentCents() {
+        return upgraded ? SHOP_RENT_CENTS : DAILY_RENT_CENTS;
+    }
+
     public void payRent() {
-        account.chargeExpense(DAILY_RENT_CENTS);
+        account.chargeExpense(dailyRentCents());
+    }
+
+    public int unitPriceCents(Ingredient ingredient) {
+        int price = switch (ingredient) {
+            case LEMON -> lemonMarket.priceCents();
+            case SUGAR -> sugarMarket.priceCents();
+        };
+        return upgraded ? (int) Math.round(price * (100L - SHOP_DISCOUNT_PERCENT) / 100.0) : price;
     }
 
     public boolean isBankrupt() {
@@ -55,8 +82,8 @@ public class LemonadeStand {
     public void purchase(int lemonCount, int sugarCount) {
         if (lemonCount < 0 || sugarCount < 0)
             throw new IllegalArgumentException("Purchase quantities cannot be negative.");
-        long cost = (long) lemonCount * lemonMarket.priceCents()
-                + (long) sugarCount * sugarMarket.priceCents();
+        long cost = (long) lemonCount * unitPriceCents(Ingredient.LEMON)
+                + (long) sugarCount * unitPriceCents(Ingredient.SUGAR);
         if (lemonCount > Integer.MAX_VALUE - lemons || sugarCount > Integer.MAX_VALUE - sugar) {
             throw new IllegalArgumentException("That purchase would exceed the maximum ingredient inventory.");
         }
@@ -99,7 +126,8 @@ public class LemonadeStand {
             customers = 0;
         } else {
             double demand = (DEMAND_CUTOFF_CENTS - priceCents) / (double) DEMAND_CUTOFF_CENTS;
-            customers = (int) Math.round(customers * recipe.customerMultiplier() * demand);
+            int visitors = customers * (upgraded ? SHOP_CUSTOMER_MULTIPLIER : 1);
+            customers = (int) Math.round(visitors * recipe.customerMultiplier() * demand);
         }
         int sold = Math.min(cups, customers);
         long revenue = sold * priceCents;

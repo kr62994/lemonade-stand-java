@@ -76,7 +76,7 @@ public class LemonadeGame {
         try {
             for (int day = 1; ; day++) {
                 stand.payRent();
-                System.out.printf("%nDay %d: Paid %s in rent. Cash: %s.%n", day, money(LemonadeStand.DAILY_RENT_CENTS),
+                System.out.printf("%nDay %d: Paid %s in rent. Cash: %s.%n", day, money(stand.dailyRentCents()),
                         money(stand.cashCents()));
                 if (stand.isBankrupt()) {
                     System.out.printf("Game over! You made it to day %d before going bankrupt!%n", day);
@@ -92,7 +92,7 @@ public class LemonadeGame {
                 boolean preparing = true;
                 while (preparing) {
                     showStatus();
-                    int choice = readQuantity("What would you like to do? ", 0, 5);
+                    int choice = readQuantity("What would you like to do? ", 0, 6);
                     try {
                         switch (choice) {
                             case 0 -> { System.out.println("Thanks for playing!"); return; }
@@ -106,7 +106,11 @@ public class LemonadeGame {
                                 makePitchers();
                             }
                             case 5 -> { sell(day); preparing = false; }
-                            default -> System.out.println("Choose an option from 0 to 5.");
+                            case 6 -> {
+                                stand.upgradeShop();
+                                System.out.println("Shop upgraded! Your discount and extra traffic start today.");
+                            }
+                            default -> System.out.println("Invalid choice. Please try again.");
                         }
                     } catch (IllegalArgumentException exception) {
                         System.out.println(exception.getMessage());
@@ -133,12 +137,21 @@ public class LemonadeGame {
                 stand.recipe().lemons(), stand.recipe().sugar(), stand.recipe().water());
         System.out.printf("Price per cup: %s%n", money(stand.priceCents()));
         System.out.printf("%n1. Purchase Ingredients%n2. Tweak the Recipe%n3. Set the Price%n"
-                + "4. Make Pitchers of Lemonade%n5. Move Onto the Selling Phase%n0. Quit%n");
+                + "4. Make Pitchers of Lemonade%n5. Move Onto the Selling Phase%n");
+        if (stand.isUpgraded()) {
+            System.out.printf("Shop upgraded | Rent: %s/day%n", money(stand.dailyRentCents()));
+        } else {
+            System.out.printf("6. Upgrade Shop (%s once, %d%% off lemons and sugar, %dx customers, "
+                            + "%s/day rent starting tomorrow)%n", money(LemonadeStand.UPGRADE_COST_CENTS),
+                    LemonadeStand.SHOP_DISCOUNT_PERCENT, LemonadeStand.SHOP_CUSTOMER_MULTIPLIER,
+                    money(LemonadeStand.SHOP_RENT_CENTS));
+        }
+        System.out.println("0. Quit");
     }
 
     private void purchase() {
         System.out.printf("Lemons cost %s each. Sugar costs %s per cup.%n",
-                money(stand.lemonMarket().priceCents()), money(stand.sugarMarket().priceCents()));
+                money(stand.unitPriceCents(Ingredient.LEMON)), money(stand.unitPriceCents(Ingredient.SUGAR)));
         while (true) {
             int lemons = readQuantity("How many lemons do you want to buy? ", 0);
             int sugar = readQuantity("How many cups of sugar do you want to buy? ", 0);
@@ -220,7 +233,11 @@ public class LemonadeGame {
     }
 
     private void showMarketPrice(Ingredient ingredient, IngredientMarket market, int day) {
-        System.out.printf("Today's price of %s is %s per %s.",
+        if (stand.isUpgraded()) {
+            System.out.printf("Your discounted price for %s is %s per %s. ",
+                    ingredient.displayName(), money(stand.unitPriceCents(ingredient)), ingredient.unit());
+        }
+        System.out.printf("Today's market price of %s is %s per %s.",
                 ingredient.displayName(), money(market.priceCents()), ingredient.unit());
         if (day == 1) {
             System.out.println(" This is the starting market price.");
