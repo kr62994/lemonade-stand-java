@@ -92,7 +92,7 @@ public class LemonadeGame {
                 boolean preparing = true;
                 while (preparing) {
                     showStatus();
-                    int choice = readQuantity("What would you like to do? ", 0, 6);
+                    int choice = readQuantity("What would you like to do? ", 0, 8);
                     try {
                         switch (choice) {
                             case 0 -> { System.out.println("Thanks for playing!"); return; }
@@ -110,7 +110,12 @@ public class LemonadeGame {
                                 stand.upgradeShop();
                                 System.out.println("Shop upgraded! Your discount and extra traffic start today.");
                             }
-                            default -> System.out.println("Invalid choice. Please try again.");
+                            case 7 -> stand.buyCookies(readQuantity("How many cookies? (0 to cancel) ", 0));
+                            case 8 -> {
+                                System.out.printf("Only lemonade buyers buy cookies. Demand drops to zero at %s.%n",
+                                        money(LemonadeStand.COOKIE_DEMAND_CUTOFF_CENTS));
+                                stand.setCookiePrice(readPrice("Selling price per cookie: $"));
+                            }
                         }
                     } catch (IllegalArgumentException exception) {
                         System.out.println(exception.getMessage());
@@ -136,7 +141,9 @@ public class LemonadeGame {
         System.out.printf("Recipe per pitcher: %d lemons, %d sugar, %s cups of water%n",
                 stand.recipe().lemons(), stand.recipe().sugar(), stand.recipe().water());
         System.out.printf("Price per cup: %s%n", money(stand.priceCents()));
-        System.out.printf("%n1. Purchase Ingredients%n2. Tweak the Recipe%n3. Set the Price%n"
+        System.out.printf("Chocolate chip cookies: %d | Selling price: %s each%n",
+                stand.cookies(), money(stand.cookiePriceCents()));
+        System.out.printf("%n1. Purchase Ingredients%n2. Tweak the Recipe%n3. Set Lemonade Price%n"
                 + "4. Make Pitchers of Lemonade%n5. Move Onto the Selling Phase%n");
         if (stand.isUpgraded()) {
             System.out.printf("Shop upgraded | Rent: %s/day%n", money(stand.dailyRentCents()));
@@ -146,7 +153,8 @@ public class LemonadeGame {
                     LemonadeStand.SHOP_DISCOUNT_PERCENT, LemonadeStand.SHOP_CUSTOMER_MULTIPLIER,
                     money(LemonadeStand.SHOP_RENT_CENTS));
         }
-        System.out.println("0. Quit");
+        System.out.printf("7. Buy Chocolate Chip Cookies (%s each, no carryover)%n8. Set Cookie Price%n0. Quit%n",
+                money(LemonadeStand.COOKIE_COST_CENTS));
     }
 
     private void purchase() {
@@ -198,9 +206,12 @@ public class LemonadeGame {
         SalesResult result = stand.sell(customers.customersToday());
         System.out.printf("%nDay %d: Selling Phase%n", day);
         System.out.printf("%d customers visited. You sold %d cups for %s.%n",
-                result.customers(), result.cupsSold(), money(result.revenueCents()));
+                result.customers(), result.cupsSold(), money(result.revenueCents() - result.cookieRevenueCents()));
+        System.out.printf("Cookies sold: %d for %s. Your family ate %d leftover cookies.%n",
+                result.cookiesSold(), money(result.cookieRevenueCents()), result.cookiesEatenByFamily());
+        System.out.printf("Total sales: %s.%n", money(result.revenueCents()));
         if (stand.priceCents() == 0) {
-            System.out.println("Free lemonade! Your entire stock was given away for no revenue.");
+            System.out.println("Free lemonade! All lemonade was given away.");
         } else {
             showRecipeFeedback();
             if (stand.priceCents() >= LemonadeStand.DEMAND_CUTOFF_CENTS) {

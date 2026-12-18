@@ -10,6 +10,10 @@ public class LemonadeStand {
     private boolean upgraded;
     public static final long MAX_PRICE_CENTS = Long.MAX_VALUE / 750;
     public static final long DEMAND_CUTOFF_CENTS = 1000;
+    public static final int COOKIE_COST_CENTS = 25;
+    public static final int COOKIE_DEMAND_CUTOFF_CENTS = 200;
+    private int cookies;
+    private long cookiePriceCents = 100;
     private final CashAccount account;
     private final IngredientMarket lemonMarket;
     private final IngredientMarket sugarMarket;
@@ -44,6 +48,8 @@ public class LemonadeStand {
     public int lemons() { return lemons; }
     public int sugar() { return sugar; }
     public int pitchers() { return pitchers; }
+    public int cookies() { return cookies; }
+    public long cookiePriceCents() { return cookiePriceCents; }
     public long priceCents() { return priceCents; }
     public Recipe recipe() { return recipe; }
     public IngredientMarket lemonMarket() { return lemonMarket; }
@@ -92,15 +98,32 @@ public class LemonadeStand {
         sugar += sugarCount;
     }
 
+    public void buyCookies(int count) {
+        if (count < 0 || count > Integer.MAX_VALUE - cookies) {
+            throw new IllegalArgumentException("Invalid cookie quantity.");
+        }
+        account.pay((long) count * COOKIE_COST_CENTS);
+        cookies += count;
+    }
+
+    public void setCookiePrice(long cents) {
+        validatePrice(cents);
+        cookiePriceCents = cents;
+    }
+
     public void setRecipe(Recipe recipe) {
         if (recipe == null) throw new IllegalArgumentException("A recipe is required.");
         this.recipe = recipe;
     }
 
     public void setPrice(long cents) {
+        validatePrice(cents);
+        priceCents = cents;
+    }
+
+    private static void validatePrice(long cents) {
         if (cents < 0 || cents > MAX_PRICE_CENTS)
             throw new IllegalArgumentException("Price must be from 0 to " + MAX_PRICE_CENTS + " cents.");
-        priceCents = cents;
     }
 
     public void makePitchers(int count) {
@@ -130,9 +153,15 @@ public class LemonadeStand {
             customers = (int) Math.round(visitors * recipe.customerMultiplier() * demand);
         }
         int sold = Math.min(cups, customers);
-        long revenue = sold * priceCents;
+        long demand = Math.max(0, COOKIE_DEMAND_CUTOFF_CENTS - cookiePriceCents);
+        int buyers = (int) Math.round(sold * demand / (double) COOKIE_DEMAND_CUTOFF_CENTS);
+        int cookiesSold = Math.min(cookies, buyers);
+        long cookieRevenue = cookiesSold * cookiePriceCents;
+        long revenue = sold * priceCents + cookieRevenue;
         account.deposit(revenue);
+        int leftovers = cookies - cookiesSold;
+        cookies = 0;
         pitchers = 0;
-        return new SalesResult(customers, sold, revenue, cups - sold);
+        return new SalesResult(customers, sold, revenue, cups - sold, cookiesSold, cookieRevenue, leftovers);
     }
 }
