@@ -19,7 +19,6 @@ public class LemonadeStand {
     private final IngredientMarket sugarMarket;
     private int lemons;
     private int sugar;
-    private int water; // for updates
     private int pitchers;
     private long priceCents = 100;
     private Recipe recipe = new Recipe(0, 0, 8);
